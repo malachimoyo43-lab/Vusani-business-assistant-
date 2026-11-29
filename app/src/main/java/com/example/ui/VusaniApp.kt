@@ -35,9 +35,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -52,6 +54,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
+import com.example.core.LocalSessionRepository
+import com.example.core.LocalSessionState
 import com.example.core.RegionPreferencesRepository
 import com.example.core.RegionSettings
 import com.example.core.ThemePreference
@@ -80,6 +84,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 
 object Routes {
     const val HOME = "home"
@@ -129,6 +134,15 @@ fun VusaniAppRoot() {
         ThemePreference.SYSTEM -> systemDark
     }
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val localSessionRepository = remember(context) {
+        LocalSessionRepository(context.applicationContext)
+    }
+    val localSession by localSessionRepository.sessionStateFlow.collectAsStateWithLifecycle(
+        initialValue = LocalSessionState()
+    )
+
     VusaniTheme(darkTheme = darkTheme) {
         var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
         DisposableEffect(Unit) {
@@ -140,17 +154,61 @@ fun VusaniAppRoot() {
         }
 
         val user = currentUser
-        if (user == null) {
-            AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+        val localUser = localSession.localUser
+        if (user == null && localUser == null && !localSession.isGuest) {
+            AuthScreen(
+                showLocalSignup = localSession.showLocalSignup,
+                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                onContinueAsGuest = {
+                    scope.launch { localSessionRepository.continueAsGuest() }
+                },
+                onOpenLocalSignup = {
+                    scope.launch { localSessionRepository.setShowLocalSignup(true) }
+                },
+                onCloseLocalSignup = {
+                    scope.launch { localSessionRepository.setShowLocalSignup(false) }
+                },
+                onCreateLocalAccount = { name, username, picDataUri ->
+                    scope.launch {
+                        localSessionRepository.createLocalAccount(name, username, picDataUri)
+                    }
+                }
+            )
         } else {
-            key(user.uid) {
+            val activeUserId = when {
+                user != null -> user.uid
+                localUser != null -> "local_${localUser.username}"
+                else -> "guest_user"
+            }
+            val activeDisplayName = when {
+                user != null -> user.displayName ?: "Entrepreneur"
+                localUser != null -> localUser.name
+                else -> "Guest"
+            }
+            val accountLabel = when {
+                user != null -> user.email ?: "Signed in with Google"
+                localUser != null -> "Local Vusani Account · @${localUser.username}"
+                else -> "Guest Mode (Local browsing)"
+            }
+            val accountBadgeText = when {
+                user != null -> null
+                localUser != null -> "@${localUser.username} · Local Account"
+                else -> "Guest Mode"
+            }
+            key(activeUserId) {
                 AuthenticatedVusaniShell(
-                    currentUserId = user.uid,
-                    userDisplayName = user.displayName ?: "Entrepreneur",
-                    userEmail = user.email,
+                    currentUserId = activeUserId,
+                    userDisplayName = activeDisplayName,
+                    localAvatarDataUri = if (user == null) localUser?.picDataUri.orEmpty() else "",
+                    accountLabel = accountLabel,
+                    accountBadgeText = accountBadgeText,
+                    isCloudSignedIn = user != null,
                     regionSettings = regionSettings,
                     isDarkTheme = darkTheme,
-                    settingsViewModel = settingsViewModel
+                    settingsViewModel = settingsViewModel,
+                    onSignOut = {
+                        scope.launch { localSessionRepository.clearLocalSession() }
+                    }
                 )
             }
         }
@@ -161,10 +219,14 @@ fun VusaniAppRoot() {
 private fun AuthenticatedVusaniShell(
     currentUserId: String,
     userDisplayName: String,
-    userEmail: String?,
+    localAvatarDataUri: String,
+    accountLabel: String,
+    accountBadgeText: String?,
+    isCloudSignedIn: Boolean,
     regionSettings: RegionSettings,
     isDarkTheme: Boolean,
-    settingsViewModel: SettingsViewModel
+    settingsViewModel: SettingsViewModel,
+    onSignOut: () -> Unit
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -314,6 +376,8 @@ private fun AuthenticatedVusaniShell(
                         HomeScreen(
                             userDisplayName = effectiveName,
                             userProfile = userProfile,
+                            localAvatarDataUri = localAvatarDataUri,
+                            accountBadgeText = accountBadgeText,
                             totalListings = sellerListings.size,
                             approvedListings = sellerListings.count { it.approvalStatus == ApprovalStatus.APPROVED.name },
                             pendingOrders = sellerOrders.count { it.parsedStatus == OrderStatus.PENDING },
@@ -419,7 +483,9 @@ private fun AuthenticatedVusaniShell(
                         SettingsScreen(
                             settingsViewModel = settingsViewModel,
                             regionSettings = regionSettings,
-                            userEmail = userEmail,
+                            accountLabel = accountLabel,
+                            isCloudSignedIn = isCloudSignedIn,
+                            onSignOut = onSignOut,
                             onBack = { navController.popBackStack() }
                         )
                     }

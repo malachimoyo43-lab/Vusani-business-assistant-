@@ -66,7 +66,9 @@ import com.example.viewmodel.SettingsViewModel
 fun SettingsScreen(
     settingsViewModel: SettingsViewModel,
     regionSettings: RegionSettings,
-    userEmail: String?,
+    accountLabel: String,
+    isCloudSignedIn: Boolean,
+    onSignOut: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -343,12 +345,20 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = userEmail ?: "Signed in with Google",
+                                text = accountLabel,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             OutlinedButton(
-                                onClick = { AuthManager.signOut(credentialManager, scope) },
+                                onClick = {
+                                    if (isCloudSignedIn) {
+                                        AuthManager.signOut(credentialManager, scope) {
+                                            onSignOut()
+                                        }
+                                    } else {
+                                        onSignOut()
+                                    }
+                                },
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 ),
@@ -359,7 +369,7 @@ fun SettingsScreen(
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Sign Out")
+                                Text(if (isCloudSignedIn) "Sign Out" else "Switch / Exit Account")
                             }
                         }
                     }

@@ -40,9 +40,12 @@ class VusaniRepository(
         )
     )
 
+    val isCloudSignedIn: Boolean
+        get() = auth.currentUser != null
+
     private fun requireUserId(): String {
         return auth.currentUser?.uid
-            ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
+            ?: throw IllegalStateException("Please sign in with Google in Settings to sync listings, orders, and chat to the cloud.")
     }
 
     suspend fun checkIsAdmin(): Boolean {
@@ -63,7 +66,7 @@ class VusaniRepository(
     // --- USER / SELLER PROFILE ---
 
     fun observeUserProfile(userId: String): Flow<UserProfile?> = flow {
-        if (userId.isBlank()) {
+        if (!isCloudSignedIn || userId.isBlank()) {
             emit(null)
             return@flow
         }
@@ -164,25 +167,32 @@ class VusaniRepository(
 
     // --- MARKETPLACE LISTINGS ---
 
-    fun observeApprovedListings(): Flow<List<MarketplaceListing>> =
-        db.collection("listings")
-            .whereEqualTo("approvalStatus", ApprovalStatus.APPROVED.name)
-            .snapshots()
-            .map { snapshot ->
-                snapshot.toObjects(
-                    MarketplaceListing::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt?.seconds ?: 0L }
-            }
-            .catch { error ->
-                if (error !is CancellationException) {
-                    handleFirestoreError(error, OperationType.LIST, "listings")
+    fun observeApprovedListings(): Flow<List<MarketplaceListing>> = flow {
+        if (!isCloudSignedIn) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(
+            db.collection("listings")
+                .whereEqualTo("approvalStatus", ApprovalStatus.APPROVED.name)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        MarketplaceListing::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedByDescending { it.createdAt?.seconds ?: 0L }
                 }
-                throw error
-            }
+                .catch { error ->
+                    if (error !is CancellationException) {
+                        handleFirestoreError(error, OperationType.LIST, "listings")
+                    }
+                    throw error
+                }
+        )
+    }
 
     fun observeSellerListings(sellerId: String): Flow<List<MarketplaceListing>> = flow {
-        if (sellerId.isBlank()) {
+        if (!isCloudSignedIn || sellerId.isBlank()) {
             emit(emptyList())
             return@flow
         }
@@ -205,39 +215,53 @@ class VusaniRepository(
         )
     }
 
-    fun observeAllListingsForAdmin(): Flow<List<MarketplaceListing>> =
-        db.collection("listings")
-            .snapshots()
-            .map { snapshot ->
-                snapshot.toObjects(
-                    MarketplaceListing::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt?.seconds ?: 0L }
-            }
-            .catch { error ->
-                if (error !is CancellationException) {
-                    handleFirestoreError(error, OperationType.LIST, "listings")
-                }
-                throw error
-            }
-
-    fun observeListing(listingId: String): Flow<MarketplaceListing?> =
-        db.collection("listings").document(listingId)
-            .snapshots()
-            .map { snap ->
-                if (snap.exists()) {
-                    snap.toObject(
+    fun observeAllListingsForAdmin(): Flow<List<MarketplaceListing>> = flow {
+        if (!isCloudSignedIn) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(
+            db.collection("listings")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
                         MarketplaceListing::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    )
-                } else null
-            }
-            .catch { error ->
-                if (error !is CancellationException) {
-                    handleFirestoreError(error, OperationType.GET, "listings/$listingId")
+                    ).sortedByDescending { it.createdAt?.seconds ?: 0L }
                 }
-                throw error
-            }
+                .catch { error ->
+                    if (error !is CancellationException) {
+                        handleFirestoreError(error, OperationType.LIST, "listings")
+                    }
+                    throw error
+                }
+        )
+    }
+
+    fun observeListing(listingId: String): Flow<MarketplaceListing?> = flow {
+        if (!isCloudSignedIn || listingId.isBlank()) {
+            emit(null)
+            return@flow
+        }
+        emitAll(
+            db.collection("listings").document(listingId)
+                .snapshots()
+                .map { snap ->
+                    if (snap.exists()) {
+                        snap.toObject(
+                            MarketplaceListing::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    } else null
+                }
+                .catch { error ->
+                    if (error !is CancellationException) {
+                        handleFirestoreError(error, OperationType.GET, "listings/$listingId")
+                    }
+                    throw error
+                }
+        )
+    }
 
     suspend fun createListing(
         title: String,
@@ -335,22 +359,29 @@ class VusaniRepository(
 
     // --- REVIEWS & RATINGS ---
 
-    fun observeListingReviews(listingId: String): Flow<List<ListingReview>> =
-        db.collection("listings").document(listingId)
-            .collection("reviews")
-            .snapshots()
-            .map { snap ->
-                snap.toObjects(
-                    ListingReview::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt?.seconds ?: 0L }
-            }
-            .catch { error ->
-                if (error !is CancellationException) {
-                    handleFirestoreError(error, OperationType.LIST, "listings/$listingId/reviews")
+    fun observeListingReviews(listingId: String): Flow<List<ListingReview>> = flow {
+        if (!isCloudSignedIn || listingId.isBlank()) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(
+            db.collection("listings").document(listingId)
+                .collection("reviews")
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(
+                        ListingReview::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedByDescending { it.createdAt?.seconds ?: 0L }
                 }
-                throw error
-            }
+                .catch { error ->
+                    if (error !is CancellationException) {
+                        handleFirestoreError(error, OperationType.LIST, "listings/$listingId/reviews")
+                    }
+                    throw error
+                }
+        )
+    }
 
     suspend fun submitReview(
         listingId: String,
@@ -409,7 +440,7 @@ class VusaniRepository(
     // --- ORDERS ---
 
     fun observeSellerOrders(sellerId: String): Flow<List<MarketplaceOrder>> = flow {
-        if (sellerId.isBlank()) {
+        if (!isCloudSignedIn || sellerId.isBlank()) {
             emit(emptyList())
             return@flow
         }
@@ -433,7 +464,7 @@ class VusaniRepository(
     }
 
     fun observeBuyerOrders(buyerId: String): Flow<List<MarketplaceOrder>> = flow {
-        if (buyerId.isBlank()) {
+        if (!isCloudSignedIn || buyerId.isBlank()) {
             emit(emptyList())
             return@flow
         }
@@ -520,7 +551,7 @@ class VusaniRepository(
     // --- VUSANI CONNECT MESSAGING ---
 
     fun observeConversations(userId: String): Flow<List<ChatConversation>> = flow {
-        if (userId.isBlank()) {
+        if (!isCloudSignedIn || userId.isBlank()) {
             emit(emptyList())
             return@flow
         }
@@ -544,7 +575,7 @@ class VusaniRepository(
     }
 
     fun observeMessages(conversationId: String, currentUserId: String): Flow<List<ChatMessage>> = flow {
-        if (conversationId.isBlank() || currentUserId.isBlank()) {
+        if (!isCloudSignedIn || conversationId.isBlank() || currentUserId.isBlank()) {
             emit(emptyList())
             return@flow
         }
@@ -677,7 +708,7 @@ class VusaniRepository(
     // --- SAVED AI BUSINESS IDEAS & PLANS ---
 
     fun observeSavedIdeas(userId: String): Flow<List<SavedBusinessIdeas>> = flow {
-        if (userId.isBlank()) {
+        if (!isCloudSignedIn || userId.isBlank()) {
             emit(emptyList())
             return@flow
         }
@@ -732,7 +763,7 @@ class VusaniRepository(
     }
 
     fun observeSavedPlans(userId: String): Flow<List<SavedBusinessPlan>> = flow {
-        if (userId.isBlank()) {
+        if (!isCloudSignedIn || userId.isBlank()) {
             emit(emptyList())
             return@flow
         }

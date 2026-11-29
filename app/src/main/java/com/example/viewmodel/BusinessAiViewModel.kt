@@ -104,7 +104,9 @@ class BusinessAiViewModel(
             res.fold(
                 onSuccess = { (ideas, rawJson) ->
                     _ideasState.value = AiTaskState.Success(ideas)
-                    firestoreRepository.saveBusinessIdeas(interests, country, budget, rawJson)
+                    if (firestoreRepository.isCloudSignedIn) {
+                        firestoreRepository.saveBusinessIdeas(interests, country, budget, rawJson)
+                    }
                 },
                 onFailure = { e ->
                     Log.e(TAG, "Ideas error", e)
@@ -147,16 +149,18 @@ class BusinessAiViewModel(
             res.fold(
                 onSuccess = { (plan, rawJson) ->
                     _planState.value = AiTaskState.Success(plan)
-                    firestoreRepository.saveBusinessPlan(
-                        businessName = businessName,
-                        description = description,
-                        industry = industry,
-                        country = country,
-                        currency = currency,
-                        budget = budget,
-                        targetMarket = targetMarket,
-                        planJson = rawJson
-                    )
+                    if (firestoreRepository.isCloudSignedIn) {
+                        firestoreRepository.saveBusinessPlan(
+                            businessName = businessName,
+                            description = description,
+                            industry = industry,
+                            country = country,
+                            currency = currency,
+                            budget = budget,
+                            targetMarket = targetMarket,
+                            planJson = rawJson
+                        )
+                    }
                 },
                 onFailure = { e ->
                     Log.e(TAG, "Plan error", e)
