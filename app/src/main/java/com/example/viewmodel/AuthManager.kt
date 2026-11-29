@@ -8,7 +8,6 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -38,9 +37,8 @@ object AuthManager {
             onAuthSuccess()
             return
         }
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
+        val clientId = resolveWebClientId(context)
+        if (clientId == null) {
             onUnauthenticated()
             return
         }
@@ -81,10 +79,9 @@ object AuthManager {
         onAuthCancelled: () -> Unit,
         scope: CoroutineScope
     ) {
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
-            onAuthError("Google Sign-In configuration missing: default_web_client_id not found.")
+        val clientId = resolveWebClientId(context)
+        if (clientId == null) {
+            onAuthError("Google Sign-In configuration missing: default_web_client_id not found. Enable Google Sign-In and register your SHA-1/SHA-256 in Firebase Console.")
             return
         }
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -138,5 +135,15 @@ object AuthManager {
                 }
             }
         }
+    }
+
+    private fun resolveWebClientId(context: Context): String? {
+        val resId = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName
+        )
+        if (resId == 0) return null
+        return context.getString(resId).takeIf { it.isNotBlank() }
     }
 }
