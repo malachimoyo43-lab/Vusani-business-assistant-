@@ -1,0 +1,6 @@
+{
+  "name": "Vusani",
+  "description": "Rise. Work. Build. Discover business ideas, build business plans, showcase products, connect with customers, and manage your business.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

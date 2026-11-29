@@ -1,0 +1,180 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user and seller business profile without private PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "username": { "type": "string", "description": "Public handle / username." },
+        "businessName": { "type": "string", "description": "Registered business or brand name." },
+        "businessDescription": { "type": "string", "description": "Description of the business." },
+        "businessCategory": { "type": "string", "description": "Primary industry or marketplace category." },
+        "location": { "type": "string", "description": "City and country of the business." },
+        "websiteOrSocial": { "type": "string", "description": "Website or social media handle/URL." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "displayName", "username", "createdAt", "updatedAt"]
+    },
+    "MarketplaceListing": {
+      "title": "MarketplaceListing",
+      "description": "Product or service listed on Vusani Marketplace.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "description": "Seller UID." },
+        "sellerName": { "type": "string", "description": "Seller display name." },
+        "sellerBusinessName": { "type": "string", "description": "Seller business name." },
+        "title": { "type": "string", "description": "Listing title." },
+        "description": { "type": "string", "description": "Detailed product or service description." },
+        "category": { "type": "string", "description": "Marketplace category." },
+        "listingType": { "type": "string", "enum": ["PRODUCT", "SERVICE"], "description": "Product or Service." },
+        "price": { "type": "number", "description": "Unit price." },
+        "currency": { "type": "string", "description": "ISO currency code." },
+        "imagePayloads": { "type": "array", "description": "Up to 4 compressed Base64 data URIs." },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"], "description": "Moderation status." },
+        "moderationNote": { "type": "string", "description": "Optional admin moderation note." },
+        "averageRating": { "type": "number", "description": "Average star rating 0..5." },
+        "reviewCount": { "type": "integer", "description": "Number of customer reviews." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["sellerId", "sellerName", "title", "description", "category", "listingType", "price", "currency", "imagePayloads", "approvalStatus", "averageRating", "reviewCount", "createdAt", "updatedAt"]
+    },
+    "ListingReview": {
+      "title": "ListingReview",
+      "description": "Customer rating and review for a marketplace listing.",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string" },
+        "reviewerId": { "type": "string" },
+        "reviewerName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["listingId", "reviewerId", "reviewerName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "MarketplaceOrder": {
+      "title": "MarketplaceOrder",
+      "description": "Customer order request for a marketplace listing.",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string" },
+        "listingTitle": { "type": "string" },
+        "sellerId": { "type": "string" },
+        "sellerName": { "type": "string" },
+        "buyerId": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "quantity": { "type": "integer" },
+        "unitPrice": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string" },
+        "note": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "SHIPPED", "COMPLETED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["listingId", "listingTitle", "sellerId", "sellerName", "buyerId", "buyerName", "quantity", "unitPrice", "totalAmount", "currency", "status", "createdAt", "updatedAt"]
+    },
+    "ChatConversation": {
+      "title": "ChatConversation",
+      "description": "Vusani Connect direct messaging thread between customer and seller.",
+      "type": "object",
+      "properties": {
+        "participantIds": { "type": "array" },
+        "participantNames": { "type": "object" },
+        "listingId": { "type": "string" },
+        "listingTitle": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantIds", "participantNames", "lastMessage", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside a Vusani Connect conversation with optional compressed image attachment.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "text": { "type": "string" },
+        "imagePayload": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "senderId", "senderName", "participantIds", "text", "createdAt"]
+    },
+    "SavedBusinessIdeas": {
+      "title": "SavedBusinessIdeas",
+      "description": "AI-generated set of 5 practical business ideas saved for the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "interests": { "type": "string" },
+        "country": { "type": "string" },
+        "budget": { "type": "string" },
+        "ideasJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "interests", "country", "budget", "ideasJson", "createdAt"]
+    },
+    "SavedBusinessPlan": {
+      "title": "SavedBusinessPlan",
+      "description": "AI-generated 15-section business plan saved for the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessName": { "type": "string" },
+        "description": { "type": "string" },
+        "industry": { "type": "string" },
+        "country": { "type": "string" },
+        "currency": { "type": "string" },
+        "budget": { "type": "string" },
+        "targetMarket": { "type": "string" },
+        "planJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessName", "description", "industry", "country", "currency", "budget", "targetMarket", "planJson", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Seller and entrepreneur profiles."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/MarketplaceListing" },
+      "description": "Marketplace products and services."
+    },
+    "/listings/{listingId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ListingReview" },
+      "description": "Reviews and ratings for a listing."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/MarketplaceOrder" },
+      "description": "Customer order requests and seller fulfillment states."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ChatConversation" },
+      "description": "Vusani Connect conversations."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages within a Vusani Connect conversation."
+    },
+    "/users/{userId}/businessIdeas/{ideaSetId}": {
+      "schema": { "$ref": "#/entities/SavedBusinessIdeas" },
+      "description": "Saved AI Business Idea sets per user."
+    },
+    "/users/{userId}/businessPlans/{planId}": {
+      "schema": { "$ref": "#/entities/SavedBusinessPlan" },
+      "description": "Saved AI 15-section Business Plans per user."
+    }
+  }
+}
