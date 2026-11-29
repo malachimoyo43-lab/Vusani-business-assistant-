@@ -1,4 +1,3 @@
-
 name: build
 on: [push, workflow_dispatch]
 jobs:
@@ -19,7 +18,7 @@ jobs:
           cat > app/google-services.json <<'EOF'
           {
             "project_info": {"project_number": "1234567890", "project_id": "vusani-dummy", "storage_bucket": "vusani-dummy.appspot.com"},
-            "client": [{"client_info": {"mobilesdk_app_id": "1:1234567890:android:abcdef", "android_client_info": {"package_name": "com.example.vusani"}}, "oauth_client": [{"client_id": "1234567890-dummy.apps.googleusercontent.com", "client_type": 3}], "api_key": [{"current_key": "dummy"}]}],
+            "client": [{"client_info": {"mobilesdk_app_id": "1:1234567890:android:abcdef", "android_client_info": {"package_name": "com.aistudio.vusanibusiness.vsnkqw"}}, "oauth_client": [{"client_id": "1234567890-dummy.apps.googleusercontent.com", "client_type": 3}], "api_key": [{"current_key": "dummy"}]}],
             "configuration_version": "1"
           }
           EOF
