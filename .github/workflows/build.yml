@@ -1,3 +1,4 @@
+
 name: build
 on: [push, workflow_dispatch]
 jobs:
@@ -13,6 +14,15 @@ jobs:
       - name: Create debug keystore
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Create dummy google-services.json
+        run: |
+          cat > app/google-services.json <<'EOF'
+          {
+            "project_info": {"project_number": "1234567890", "project_id": "vusani-dummy", "storage_bucket": "vusani-dummy.appspot.com"},
+            "client": [{"client_info": {"mobilesdk_app_id": "1:1234567890:android:abcdef", "android_client_info": {"package_name": "com.example.vusani"}}, "oauth_client": [{"client_id": "1234567890-dummy.apps.googleusercontent.com", "client_type": 3}], "api_key": [{"current_key": "dummy"}]}],
+            "configuration_version": "1"
+          }
+          EOF
       - name: Build debug APK
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
